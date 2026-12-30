@@ -1,0 +1,73 @@
+ticker,name,isin,t212_ticker,currency,type,sector,industry,region,asset_class
+CRVN,Corvane Semiconductors,ZZ0000050017,CRVN_US_EQ,USD,STOCK,Technology,Semiconductors,North America,Equity
+LUMT,Lumetric Software,ZZ0000050390,LUMT_US_EQ,USD,STOCK,Technology,Software,North America,Equity
+QBRX,Qubrix Systems,ZZ0000050763,QBRX_US_EQ,USD,STOCK,Technology,Hardware,North America,Equity
+NIMB,Nimbary Cloud,ZZ0000051136,NIMB_US_EQ,USD,STOCK,Technology,Software,North America,Equity
+DTRL,Datarelle Networks,ZZ0000051509,DTRL_US_EQ,USD,STOCK,Technology,Networking,North America,Equity
+SYNQ,Synqora Devices,ZZ0000051882,SYNQ_US_EQ,USD,STOCK,Technology,Hardware,North America,Equity
+PXLN,Pixeline Displays,ZZ0000052255,PXLN_US_EQ,USD,STOCK,Technology,Hardware,North America,Equity
+OMNR,Omnirra Analytics,ZZ0000052628,OMNR_US_EQ,USD,STOCK,Technology,Software,North America,Equity
+KRYP,Kryptane Security,ZZ0000053001,KRYP_US_EQ,USD,STOCK,Technology,Software,North America,Equity
+VLTC,Voltacore Chips,ZZ0000053374,VLTC_US_EQ,USD,STOCK,Technology,Semiconductors,North America,Equity
+HXGN,Hexagrove Labs,ZZ0000053747,HXGN_US_EQ,USD,STOCK,Technology,Semiconductors,North America,Equity
+ZENV,Zenvaria Robotics,ZZ0000054120,ZENV_US_EQ,USD,STOCK,Technology,Automation,North America,Equity
+STRW,Streamwell Media,ZZ0000054493,STRW_US_EQ,USD,STOCK,Communication,Entertainment,North America,Equity
+CHTR,Chatterly Social,ZZ0000054866,CHTR_US_EQ,USD,STOCK,Communication,Social media,North America,Equity
+TLVX,Televox Mobile,ZZ0000055239,TLVX_US_EQ,USD,STOCK,Communication,Telecoms,North America,Equity
+PLYG,Playgrove Games,ZZ0000055612,PLYG_US_EQ,USD,STOCK,Communication,Games,North America,Equity
+MDRA,Medirra Therapeutics,ZZ0000055985,MDRA_US_EQ,USD,STOCK,Healthcare,Pharmaceuticals,North America,Equity
+GENQ,Genquill Biotech,ZZ0000056358,GENQ_US_EQ,USD,STOCK,Healthcare,Biotechnology,North America,Equity
+CURV,Curvanta Devices,ZZ0000056731,CURV_US_EQ,USD,STOCK,Healthcare,Medical devices,North America,Equity
+HLXA,Helixara Labs,ZZ0000057104,HLXA_US_EQ,USD,STOCK,Healthcare,Diagnostics,North America,Equity
+VITL,Vitalune Care,ZZ0000057477,VITL_US_EQ,USD,STOCK,Healthcare,Health services,North America,Equity
+NVRX,Novarix Pharma,ZZ0000057850,NVRX_US_EQ,USD,STOCK,Healthcare,Pharmaceuticals,North America,Equity
+ORTH,Orthelia Implants,ZZ0000058223,ORTH_US_EQ,USD,STOCK,Healthcare,Medical devices,North America,Equity
+BRKM,Brackmoor Capital,ZZ0000058596,BRKM_US_EQ,USD,STOCK,Financials,Asset management,North America,Equity
+PYRN,Payrune Cards,ZZ0000058969,PYRN_US_EQ,USD,STOCK,Financials,Payments,North America,Equity
+LNDX,Lendaxis Bank,ZZ0000059342,LNDX_US_EQ,USD,STOCK,Financials,Banks,North America,Equity
+ASRN,Assurane Mutual,ZZ0000059715,ASRN_US_EQ,USD,STOCK,Financials,Insurance,North America,Equity
+FNTR,Finterra Exchange,ZZ0000060088,FNTR_US_EQ,USD,STOCK,Financials,Exchanges,North America,Equity
+CRDL,Credlow Ratings,ZZ0000060461,CRDL_US_EQ,USD,STOCK,Financials,Financial data,North America,Equity
+SNKR,Sneakora Sports,ZZ0000060834,SNKR_US_EQ,USD,STOCK,Consumer,Apparel,North America,Equity
+BRGW,Burgwell Diners,ZZ0000061207,BRGW_US_EQ,USD,STOCK,Consumer,Restaurants,North America,Equity
+HMSD,Homestead & Fern,ZZ0000061580,HMSD_US_EQ,USD,STOCK,Consumer,Home improvement,North America,Equity
+CFFN,Caffinity Roasters,ZZ0000061953,CFFN_US_EQ,USD,STOCK,Consumer,Restaurants,North America,Equity
+TOYB,Toybrook Brands,ZZ0000062326,TOYB_US_EQ,USD,STOCK,Consumer,Leisure,North America,Equity
+MRKT,Marketown Stores,ZZ0000062699,MRKT_US_EQ,USD,STOCK,Consumer,Retail,North America,Equity
+VOYG,Voyagelle Travel,ZZ0000063072,VOYG_US_EQ,USD,STOCK,Consumer,Travel,North America,Equity
+DRVN,Drivenna Motors,ZZ0000063445,DRVN_US_EQ,USD,STOCK,Consumer,Cars,North America,Equity
+GRNL,Grainlow Foods,ZZ0000063818,GRNL_US_EQ,USD,STOCK,Staples,Food,North America,Equity
+SODA,Sodaline Drinks,ZZ0000064191,SODA_US_EQ,USD,STOCK,Staples,Beverages,North America,Equity
+CLNR,Cleanora Household,ZZ0000064564,CLNR_US_EQ,USD,STOCK,Staples,Household goods,North America,Equity
+SNCK,Snackwick Brands,ZZ0000064937,SNCK_US_EQ,USD,STOCK,Staples,Food,North America,Equity
+WHLS,Wholesmere Clubs,ZZ0000065310,WHLS_US_EQ,USD,STOCK,Staples,Retail,North America,Equity
+AERQ,Aeroquill Aviation,ZZ0000065683,AERQ_US_EQ,USD,STOCK,Industrials,Aerospace,North America,Equity
+TRKL,Truckline Freight,ZZ0000066056,TRKL_US_EQ,USD,STOCK,Industrials,Transport,North America,Equity
+TRBN,Turbinel Power,ZZ0000066429,TRBN_US_EQ,USD,STOCK,Industrials,Machinery,North America,Equity
+DIGG,Diggerstone Equipment,ZZ0000066802,DIGG_US_EQ,USD,STOCK,Industrials,Machinery,North America,Equity
+WSTE,Wastenot Services,ZZ0000067175,WSTE_US_EQ,USD,STOCK,Industrials,Waste services,North America,Equity
+RKTM,Rocketmere Launch,ZZ0000067548,RKTM_US_EQ,USD,STOCK,Industrials,Aerospace,North America,Equity
+OILW,Oilwick Petroleum,ZZ0000067921,OILW_US_EQ,USD,STOCK,Energy,Oil and gas,North America,Equity
+PIPX,Pipexa Midstream,ZZ0000068294,PIPX_US_EQ,USD,STOCK,Energy,Pipelines,North America,Equity
+SOLR,Solarrow Panels,ZZ0000068667,SOLR_US_EQ,USD,STOCK,Energy,Renewables,North America,Equity
+GRDL,Gridlow Electric,ZZ0000069040,GRDL_US_EQ,USD,STOCK,Utilities,Electricity,North America,Equity
+WTRX,Waterix Supply,ZZ0000069413,WTRX_US_EQ,USD,STOCK,Utilities,Water,North America,Equity
+LTHM,Lithmere Mining,ZZ0000069786,LTHM_US_EQ,USD,STOCK,Materials,Mining,North America,Equity
+CHMX,Chemaxa Coatings,ZZ0000070159,CHMX_US_EQ,USD,STOCK,Materials,Chemicals,North America,Equity
+STLW,Steelwick Mills,ZZ0000070532,STLW_US_EQ,USD,STOCK,Materials,Steel,North America,Equity
+TWRX,Towerix Estates,ZZ0000070905,TWRX_US_EQ,USD,STOCK,Real estate,Property trust,North America,Equity
+WRHS,Warehome Logistics,ZZ0000071278,WRHS_US_EQ,USD,STOCK,Real estate,Property trust,North America,Equity
+GWET,Globewide All-World ETF,ZZ0000071651,GWETl_EQ,GBP,ETF,Diversified,Equity fund,Global,Equity
+USLC,Globewide US Large Cap ETF,ZZ0000072024,USLCl_EQ,GBP,ETF,Diversified,Equity fund,North America,Equity
+EMKT,Globewide Emerging Markets ETF,ZZ0000072397,EMKTl_EQ,GBP,ETF,Diversified,Equity fund,Emerging markets,Equity
+NXTG,Globewide Next Generation Tech ETF,ZZ0000072770,NXTGl_EQ,GBP,ETF,Technology,Equity fund,Global,Equity
+UKDV,Albemont UK Dividend ETF,ZZ0000073143,UKDVl_EQ,GBP,ETF,Diversified,Equity fund,United Kingdom,Equity
+GILT,Albemont UK Gilt ETF,ZZ0000073516,GILTl_EQ,GBP,ETF,Bonds,Bond fund,United Kingdom,Government bonds
+GLDB,Albemont Physical Gold,ZZ0000073889,GLDBl_EQ,GBP,ETF,Commodities,Gold,Global,Commodities
+HLDM,Haldmoor Bank,ZZ0000074262,HLDMl_EQ,GBX,STOCK,Financials,Banks,United Kingdom,Equity
+BRWD,Brightwold Utilities,ZZ0000074635,BRWDl_EQ,GBX,STOCK,Utilities,Water and power,United Kingdom,Equity
+TARN,Tarnbeck Retail,ZZ0000075008,TARNl_EQ,GBX,STOCK,Consumer,High street retail,United Kingdom,Equity
+KSTR,Kestrelgate Aerospace,ZZ0000075381,KSTRl_EQ,GBX,STOCK,Industrials,Aerospace,United Kingdom,Equity
+PEAT,Peatmoor Spirits,ZZ0000075754,PEATl_EQ,GBX,STOCK,Staples,Beverages,United Kingdom,Equity
+OSTRd,Osterlyn Pharma,ZZ0000076127,OSTRd_EQ,EUR,STOCK,Healthcare,Pharmaceuticals,Europe,Equity
+VXLRd,Vexelon Robotics,ZZ0000076500,VXLRd_EQ,EUR,STOCK,Industrials,Automation,Europe,Equity

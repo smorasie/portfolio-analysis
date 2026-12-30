@@ -22,7 +22,7 @@ async function json(res) {
 }
 
 // `rows` are the positions to export, without instrument information
-export default function ExportDialog({ rows, details = {}, onClose }) {
+export default function ExportDialog({ rows, details = {}, noLivePrice = [], onClose }) {
   const [known, setKnown] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [text, setText] = useState("");
@@ -69,7 +69,7 @@ export default function ExportDialog({ rows, details = {}, onClose }) {
 
   // Until the template is edited, a hint is clearer than a list of errors
   const untouched = template !== "" && text === template && saveErrors.length === 0;
-  const ready = known && parsed.errors.length === 0 && tickers.every((t) => isComplete(info[t]));
+  const ready = known && parsed.errors.length === 0 && noLivePrice.length === 0 && tickers.every((t) => isComplete(info[t]));
 
   async function save() {
     const positions = rows.map(({ ticker, ...numbers }) => ({ ticker, ...pickInstrument(info[ticker]), ...numbers }));
@@ -106,7 +106,7 @@ export default function ExportDialog({ rows, details = {}, onClose }) {
             <div style={{ fontSize: 12, color: TXT2, marginBottom: 14 }}>
               Will save <b style={{ color: TXT }}>positions/{known.nextFile}</b> in the app folder.
               {known.files.includes(known.nextFile) && <span style={{ color: "#FBBF24" }}> Today's file already exists and will be replaced.</span>}
-              {" "}Instrument information comes from saved files, then the database.
+              {" "}Instrument information comes from the newest of {known.files.length} saved file{known.files.length === 1 ? "" : "s"}.
             </div>
 
             <div style={{ overflowX: "auto", border: `1px solid ${BOR}`, borderRadius: 10, marginBottom: 14 }}>
@@ -127,7 +127,11 @@ export default function ExportDialog({ rows, details = {}, onClose }) {
                         <td style={{ ...td, minWidth: 180 }}>
                           <div style={{ fontWeight: 600 }}>{t}</div>
                           {details[t]?.name && <div style={{ color: TXT2, marginTop: 2 }}>{details[t].name}</div>}
-                          {details[t]?.isin && <div style={{ color: TXT3, fontSize: 11, marginTop: 2 }}>ISIN {details[t].isin}</div>}
+                          {(details[t]?.isin || details[t]?.t212Ticker) && (
+                            <div style={{ color: TXT3, fontSize: 11, marginTop: 2 }}>
+                              {[details[t].isin && `ISIN ${details[t].isin}`, details[t].t212Ticker && `T212 ${details[t].t212Ticker}`].filter(Boolean).join(" · ")}
+                            </div>
+                          )}
                           {!ok && details[t]?.name && (
                             <a href={`https://www.google.com/search?q=${encodeURIComponent(`${details[t].name} ${details[t].isin || ""} sector industry`.trim())}`}
                               target="_blank" rel="noopener noreferrer" style={{ color: ACC, fontSize: 11 }}>Look up ↗</a>
@@ -167,6 +171,11 @@ export default function ExportDialog({ rows, details = {}, onClose }) {
               <ul style={{ color: RED, fontSize: 12, margin: "8px 0 0", paddingLeft: 18 }}>
                 {[...parsed.errors, ...saveErrors].map((e, i) => <li key={i}>{e}</li>)}
               </ul>
+            )}
+            {noLivePrice.length > 0 && (
+              <div style={{ color: RED, fontSize: 12, marginTop: 8 }}>
+                No live price from Trading 212 for {noLivePrice.join(", ")}, so the market values would be wrong. Close this and reload the page in a minute.
+              </div>
             )}
             {known.problems.length > 0 && (
               <div style={{ color: "#FBBF24", fontSize: 12, marginTop: 8 }}>Skipped unreadable files: {known.problems.join("; ")}</div>

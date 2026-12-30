@@ -38,7 +38,7 @@ export function isoDay(text) {
   return m ? dayNumber(`${m[3]}/${m[2]}/${m[1]}`) : null
 }
 
-// Deposit dates look like "2026-10-29 03:02:54+00:00" or "2024-07-08 07:00:53" (UTC)
+// Deposit dates look like "2026-01-02 09:00:00+00:00" or "2024-01-02 09:00:00" (UTC)
 function depositDay(date) {
   const iso = String(date).replace(' ', 'T')
   const t = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/.test(iso) ? iso : `${iso}Z`)

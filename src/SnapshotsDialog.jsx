@@ -33,9 +33,9 @@ function Chip({ color, children }) {
   return <span style={{ fontSize: 12, padding: "3px 9px", borderRadius: 6, background: color + "22", color, border: `1px solid ${color}44`, fontWeight: 600 }}>{children}</span>;
 }
 
-export default function SnapshotsDialog({ account, onClose, onLoaded }) {
-  const yesterday = new Date(Date.now() - 864e5);
-  const [from, setFrom] = useState(iso(new Date(Date.now() - 90 * 864e5)));
+export default function SnapshotsDialog({ today = new Date(), onClose, onLoaded }) {
+  const yesterday = new Date(today - 864e5);
+  const [from, setFrom] = useState(iso(new Date(today - 90 * 864e5)));
   const [to, setTo] = useState(iso(yesterday));
   const [created, setCreated] = useState(null);
   const [createError, setCreateError] = useState(null);
@@ -67,7 +67,7 @@ export default function SnapshotsDialog({ account, onClose, onLoaded }) {
     setCreateError(null);
     setCreated(null);
     try {
-      const c = await api("/api/snapshots/template", { account, from, to });
+      const c = await api("/api/snapshots/template", { from, to });
       setCreated(c);
       setResult(null);
       setLoaded(null);
@@ -84,7 +84,7 @@ export default function SnapshotsDialog({ account, onClose, onLoaded }) {
     setLoaded(null);
     setAccepted(false);
     try {
-      const r = await api("/api/snapshots/validate", { account, file });
+      const r = await api("/api/snapshots/validate", { file });
       setResult(r);
       setOnlyIssues(r.rows.some((x) => x.issues.some((i) => i.level !== "info")));
     } catch (e) {
@@ -99,7 +99,7 @@ export default function SnapshotsDialog({ account, onClose, onLoaded }) {
     setLoading(true);
     setError(null);
     try {
-      const l = await api("/api/snapshots/load", { account, file, acceptWarnings: accepted });
+      const l = await api("/api/snapshots/load", { file, acceptWarnings: accepted });
       setLoaded(l);
       setResult(null);
       onLoaded?.();

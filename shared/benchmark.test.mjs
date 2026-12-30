@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { DAY, isoToT, periodStats, priceAt, rebuildValues, replay, twrSeries, xirr } from './benchmark.js'
+import { DAY, isoToT, periodFrom, periodStats, priceAt, rebuildValues, replay, twrSeries, xirr } from './benchmark.js'
 
 const d = (iso) => isoToT(iso)
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} is not close to ${b}`)
@@ -189,4 +189,16 @@ test('the real latest value is used for value, gain and money-weighted return', 
   close(s.endValue, 1120)
   close(s.gain, 120)
   close(s.twr, 0.1, 1e-9)
+})
+
+test('a late dividend in an emptied account is not growth', () => {
+  const flows = [{ t: d('2024-01-01'), amount: 1000 }, { t: d('2024-01-03'), amount: -1100 }, { t: d('2024-01-06'), amount: 1000 }]
+  const points = [1000, 1100, 0.5, 1, 5, 1005, 1105.5].map((value, i) => ({ t: d('2024-01-01') + i * DAY, value }))
+  close(twrSeries(points, flows, d('2024-01-01'), d('2024-01-07')).at(-1).cum, 1.1 * (1 + 0.5 / 1100) * 1.1 - 1, 1e-9)
+})
+
+test('periods start on the same day of the month', () => {
+  const from = (p, to) => new Date(periodFrom(p, d(to), 0)).toISOString().slice(0, 10)
+  assert.deepEqual(['1M', '3M', '6M', '1Y', 'YTD'].map((p) => from(p, '2026-12-27')), ['2026-11-27', '2026-09-27', '2026-06-27', '2025-12-27', '2026-01-01'])
+  assert.equal(from('1M', '2026-03-31'), '2026-02-28')
 })

@@ -1,16 +1,30 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+# Private: your data, settings and API key. Everything in data/ is ignored, except the
+# made-up data for the demo
+.env
+.env.*
+!.env.example
+/data/*
+!/data/demo/
+positions/*
+!positions/.gitkeep
+snapshots/*
+!snapshots/.gitkeep
+*.db
+*.db-*
+*.csv
+!/data/demo/**/*.csv
+*.zip
+
+# Planning notes can describe real data
+/docs/planned/
+/docs/planned-work.md
 
 node_modules
 dist
 dist-ssr
 *.local
+logs
+*.log
 
 # Editor directories and files
 .vscode/*
@@ -22,19 +36,3 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-
-# Secrets
-.env
-.env.*
-!.env.example
-
-# Local database, built from the CSV files in data/
-*.db
-*.db-*
-data/backups/
-
-# Files the app writes
-positions/*
-!positions/.gitkeep
-snapshots/*
-!snapshots/.gitkeep
