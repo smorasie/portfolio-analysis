@@ -7,6 +7,8 @@
 //   flows:    [{ t, amount }] sorted by t, money in > 0, money out < 0
 
 export const DAY = 864e5
+// Below this, the portfolio counts as empty: a late dividend of a few pounds is not growth
+export const EMPTY_BELOW_GBP = 10
 export const isoToT = (iso) => Date.parse(`${iso}T00:00:00Z`)
 export const tToIso = (t) => new Date(t).toISOString().slice(0, 10)
 export const dayOf = (t) => Math.floor(t / DAY) * DAY
@@ -108,7 +110,7 @@ function periodStart(points, flows, from) {
 // Time-weighted return from `from` to each later point, chain-linking one Modified
 // Dietz sub-period between each pair of known values. Flows count from the day after
 // a known value up to and including the next one, weighted by how much of the
-// sub-period they were invested for. Returns [{ t, cum }] (cumulative, 0.05 = +5%).
+// sub-period they were invested for. Sub-periods when the portfolio was empty are skipped. Returns [{ t, cum }] (cumulative, 0.05 = +5%).
 export function twrSeries(points, flows, from, to) {
   const start = periodStart(points, flows, from)
   if (!start) return []
@@ -128,7 +130,7 @@ export function twrSeries(points, flows, from, to) {
       f++
     }
     const base = va + weighted
-    if (base > 0) growth *= 1 + (b.value - va - F) / base
+    if (base >= EMPTY_BELOW_GBP) growth *= 1 + (b.value - va - F) / base
     out.push({ t: b.t, cum: growth - 1 })
     a = b.t
     va = b.value
@@ -246,4 +248,14 @@ export function rebuildValues({ flows, trades, dividends = [], priceOf, from, to
     points.push({ t, value, cash })
   }
   return { points, unpriced: [...unpriced] }
+}
+
+// The day a period starts: the same day of the month, so 1M from 27 December is 27 November.
+// The value at the end of that day is the starting point.
+export function periodFrom(period, to, first) {
+  const d = new Date(to)
+  if (period === "All") return first
+  if (period === "YTD") return Date.UTC(d.getUTCFullYear(), 0, 1)
+  const months = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12 }[period]
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - months, Math.min(d.getUTCDate(), new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - months + 1, 0)).getUTCDate()))
 }

@@ -2,52 +2,28 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { after, describe, test } from 'node:test'
-import { DatabaseSync } from 'node:sqlite'
-import { isoToT, tToIso } from '../shared/benchmark.js'
-import { dayNumber } from '../shared/snapshots.js'
-import { ensureDatabase } from './init-db.mjs'
-import { rebuildHistory } from './history.mjs'
+import { test } from 'node:test'
+import Database from 'better-sqlite3'
+import { DATA_TABLES, ensureDatabase, isEmptyDatabase } from './init-db.mjs'
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'init-db-'))
-const file = path.join(dir, 'sub', 'portfolio.db')
-ensureDatabase(file)
-const db = new DatabaseSync(file)
-after(() => { db.close(); fs.rmSync(dir, { recursive: true }) })
+const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'init-db-')), 'sub', 'mydb.db')
 
-test('the three accounts are loaded', () => {
-  assert.deepEqual(db.prepare('SELECT id FROM accounts ORDER BY rowid').all().map((a) => a.id), ['isa', 'sipp', 'invest'])
+test('a new database is created with every table, and is empty', () => {
+  const file = tmp()
+  assert.equal(ensureDatabase(file), true)
+  const db = new Database(file, { readonly: true })
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name)
+  db.close()
+  for (const t of DATA_TABLES) assert.ok(tables.includes(t), t)
+  assert.equal(isEmptyDatabase(file), true)
 })
 
 test('running it again keeps existing data', () => {
-  db.prepare("INSERT INTO accounts VALUES ('mine', 'Added later')").run()
+  const file = tmp()
+  ensureDatabase(file)
+  const db = new Database(file)
+  db.prepare("INSERT INTO deposits (date, amount_gbp, account) VALUES ('2026-01-01 00:00:00+00:00', 100, 'isa')").run()
+  db.close()
   assert.equal(ensureDatabase(file), false)
-  assert.ok(db.prepare("SELECT 1 FROM accounts WHERE id = 'mine'").get())
-  db.prepare("DELETE FROM accounts WHERE id = 'mine'").run()
+  assert.equal(isEmptyDatabase(file), false)
 })
-
-for (const account of ['isa', 'sipp', 'invest']) {
-  describe(`the ${account} data adds up`, () => {
-    const flows = db.prepare('SELECT date, SUM(amount_gbp) AS amount FROM deposits WHERE account = ? GROUP BY date ORDER BY date').all(account)
-      .map((r) => ({ t: isoToT(r.date), amount: r.amount }))
-    const snapshots = db.prepare('SELECT * FROM portfolio_snapshots WHERE account = ? ORDER BY id').all(account)
-      .map((s) => ({ ...s, t: dayNumber(s.date) }))
-    const { points, unpriced } = rebuildHistory({ db, account, flows, storedDay: isoToT, from: flows[0].t, to: snapshots.at(-1).t })
-    const rebuilt = new Map(points.map((p) => [p.t, p]))
-
-    test('every snapshot matches the trades, cash and prices to the penny', () => {
-      assert.deepEqual(unpriced, [])
-      for (const s of snapshots) {
-        const { value } = rebuilt.get(s.t)
-        assert.ok(Math.abs(value - s.total_value_gbp) < 0.011, `${tToIso(s.t)}: ${value} rebuilt, ${s.total_value_gbp} recorded`)
-      }
-    })
-    test('cash never goes below zero', () => {
-      for (const p of points) assert.ok(p.cash > -0.01, `${tToIso(p.t)}: ${p.cash}`)
-    })
-    test('money invested matches the deposits', () => {
-      const total = flows.reduce((s, f) => s + f.amount, 0)
-      assert.ok(Math.abs(snapshots.at(-1).invested_gbp - total) < 0.01)
-    })
-  })
-}

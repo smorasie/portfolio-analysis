@@ -1,158 +1,138 @@
-// Creates the local SQLite database from the CSV files in data/, on first start.
-// Safe to run every time: an existing database is left alone. "npm run db:reset"
-// deletes it and builds it again from the CSV files.
+// Creates the database and its tables on first start. Safe to run every time:
+// existing tables and rows are never touched.
+import Database from 'better-sqlite3'
 import fs from 'fs'
 import path from 'path'
-import process from 'process'
-import { DatabaseSync } from 'node:sqlite'
-import { fileURLToPath } from 'url'
-import { calcChange, calcInterest, formatDay } from '../shared/snapshots.js'
-
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
-export const DATA_DIR = path.join(ROOT, 'data')
-export const DB_PATH = process.env.DB_PATH ?? path.join(DATA_DIR, 'portfolio.db')
 
 export const SCHEMA = `
-  CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL);
-  CREATE TABLE instruments (
-    ticker TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    isin TEXT,
-    currency TEXT NOT NULL,
-    sector TEXT,
-    industry TEXT,
-    region TEXT,
-    asset_class TEXT
+  CREATE TABLE IF NOT EXISTS positions (
+    ticker TEXT NOT NULL,
+    avg_cost_gbp FLOAT NOT NULL,
+    shares_held INTEGER NOT NULL,
+    total_spent_gbp FLOAT NOT NULL,
+    total_received_gbp FLOAT NULL,
+    realised_gbp FLOAT NULL,
+    divs_gbp FLOAT NULL
   );
-  CREATE TABLE prices (
-    date TEXT NOT NULL,
-    ticker TEXT NOT NULL REFERENCES instruments,
-    close REAL NOT NULL,
-    adjclose REAL NOT NULL,
-    PRIMARY KEY (ticker, date)
-  );
-  CREATE TABLE deposits (
+  CREATE TABLE IF NOT EXISTS deposits (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    account TEXT NOT NULL REFERENCES accounts,
-    date TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    amount_gbp REAL NOT NULL
+    date DATE DEFAULT CURRENT_TIMESTAMP,
+    amount_gbp FLOAT NOT NULL,
+    account TEXT NOT NULL
   );
-  CREATE TABLE transactions (
+  CREATE TABLE IF NOT EXISTS transactions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    account TEXT NOT NULL REFERENCES accounts,
-    date TEXT NOT NULL,
+    date DATE DEFAULT CURRENT_TIMESTAMP,
     type TEXT NOT NULL,
-    ticker TEXT NOT NULL REFERENCES instruments,
+    ticker TEXT NOT NULL,
+    account TEXT NOT NULL,
+    shares FLOAT NOT NULL,
+    price_native FLOAT NOT NULL,
+    currency FLOAT NOT NULL,
+    exchange_rate FLOAT NOT NULL,
+    total_gbp FLOAT NOT NULL,
+    result_gbp FLOAT
+  );
+  CREATE TABLE IF NOT EXISTS dividends (
+    date TEXT,
+    ticker TEXT,
+    amount_gbp REAL,
+    withholding_tax_gbp REAL,
+    account TEXT
+  );
+  -- Interest paid on uninvested cash. reference is Trading 212's ID, so a row can't be loaded twice
+  CREATE TABLE IF NOT EXISTS cash_interest (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    amount_gbp REAL NOT NULL,
+    account TEXT NOT NULL,
+    reference TEXT UNIQUE
+  );
+  -- Accounts outside Trading 212 (such as a SIPP), as listed in a holdings file: one set of
+  -- rows per day. Cash has the ticker CASH
+  CREATE TABLE IF NOT EXISTS manual_holdings (
+    account TEXT NOT NULL,
+    date TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    name TEXT NOT NULL,
     shares REAL NOT NULL,
     price_native REAL NOT NULL,
     currency TEXT NOT NULL,
     exchange_rate REAL NOT NULL,
-    total_gbp REAL NOT NULL,
-    result_gbp REAL
+    value_gbp REAL NOT NULL,
+    cost_gbp REAL NOT NULL,
+    PRIMARY KEY (account, date, ticker)
   );
-  CREATE TABLE dividends (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    account TEXT NOT NULL REFERENCES accounts,
+  -- Each account's value at the close of each day, worked out from trades, cash and prices by
+  -- daily-values.mjs. Can be worked out again at any time
+  CREATE TABLE IF NOT EXISTS rebuilt_values (
+    account TEXT NOT NULL,
     date TEXT NOT NULL,
-    ticker TEXT NOT NULL REFERENCES instruments,
-    amount_gbp REAL NOT NULL
+    value_gbp REAL NOT NULL,
+    PRIMARY KEY (account, date)
   );
-  -- date is DD/MM/YYYY, as in the snapshot CSV files the app loads
-  CREATE TABLE portfolio_snapshots (
+  CREATE TABLE IF NOT EXISTS portfolio_snapshots (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    account TEXT NOT NULL REFERENCES accounts,
     date TEXT NOT NULL,
     invested_gbp REAL,
     total_value_gbp REAL,
     interest REAL,
-    change REAL,
-    UNIQUE (account, date)
-  );
-  CREATE TABLE positions (
-    account TEXT NOT NULL REFERENCES accounts,
-    ticker TEXT NOT NULL REFERENCES instruments,
-    avg_cost_gbp REAL NOT NULL,
-    shares_held REAL NOT NULL,
-    total_spent_gbp REAL NOT NULL,
-    total_received_gbp REAL,
-    realised_gbp REAL,
-    divs_gbp REAL,
-    PRIMARY KEY (account, ticker)
+    change REAL
   );
 `
 
-// Current positions, worked out from the transactions and dividends
-const POSITIONS = `
-  INSERT INTO positions
-  WITH
-  buys AS (
-    SELECT account, ticker, SUM(shares) AS shares, SUM(total_gbp) AS total
-    FROM transactions WHERE type = 'Market buy' GROUP BY account, ticker
-  ),
-  sells AS (
-    SELECT account, ticker, SUM(shares) AS shares, SUM(total_gbp) AS total, SUM(result_gbp) AS result
-    FROM transactions WHERE type = 'Market sell' GROUP BY account, ticker
-  ),
-  divs AS (SELECT account, ticker, SUM(amount_gbp) AS total FROM dividends GROUP BY account, ticker)
-  SELECT b.account, b.ticker, b.total / b.shares, b.shares - COALESCE(s.shares, 0), b.total,
-    COALESCE(s.total, 0), COALESCE(s.result, 0), COALESCE(d.total, 0)
-  FROM buys b
-  LEFT JOIN sells s USING (account, ticker)
-  LEFT JOIN divs d USING (account, ticker)
-  WHERE b.shares - COALESCE(s.shares, 0) > 0.0001
-  ORDER BY b.total DESC
+// Added by the first sync, and by the demo
+export const SYNC_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS synced_rows (
+    kind TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    row_id INTEGER NOT NULL,
+    synced_at TEXT NOT NULL,
+    PRIMARY KEY (kind, external_id)
+  );
+  -- Names shown in the app. Rows with source 'manual' are never changed by the sync
+  CREATE TABLE IF NOT EXISTS instruments (
+    ticker TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    isin TEXT,
+    t212_ticker TEXT,
+    currency TEXT,
+    source TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
 `
 
-// The CSV files are plain: a header line, commas and no quotes. Empty cells become null.
-function readCsv(file) {
-  const [head, ...lines] = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/)
-  const columns = head.split(',')
-  return lines.map((line, i) => {
-    const cells = line.split(',')
-    if (cells.length !== columns.length) throw new Error(`${file}:${i + 2}: expected ${columns.length} values, found ${cells.length}`)
-    return Object.fromEntries(columns.map((c, k) => [c, cells[k] === '' ? null : cells[k]]))
-  })
+export const DATA_TABLES = ['transactions', 'dividends', 'deposits', 'cash_interest', 'manual_holdings', 'portfolio_snapshots', 'positions']
+
+// Dividends had no account before accounts were shown separately
+export function addMissingColumns(db) {
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('dividends') WHERE name = 'account'").get()) {
+    db.exec('ALTER TABLE dividends ADD COLUMN account TEXT')
+  }
 }
 
-function insertAll(db, table, rows) {
-  if (!rows.length) return
-  const columns = Object.keys(rows[0])
-  const insert = db.prepare(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map((c) => `@${c}`).join(', ')})`)
-  for (const r of rows) insert.run(r)
-}
-
-export function ensureDatabase(dbPath = DB_PATH, dataDir = DATA_DIR) {
-  if (fs.existsSync(dbPath)) return false
+export function ensureDatabase(dbPath) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true })
-  // Built under another name and then renamed, so a half-built database is never used
-  const tmp = `${dbPath}.building`
-  fs.rmSync(tmp, { force: true })
-  const db = new DatabaseSync(tmp)
+  const created = !fs.existsSync(dbPath)
+  const db = new Database(dbPath, { timeout: 15_000 })
   try {
     db.exec(SCHEMA)
-    // One transaction, so it's quick. A failure leaves only the unfinished file.
-    db.exec('BEGIN')
-    for (const t of ['accounts', 'instruments', 'prices']) insertAll(db, t, readCsv(path.join(dataDir, `${t}.csv`)))
-    for (const { id: account } of db.prepare('SELECT id FROM accounts').all()) {
-      const read = (name) => readCsv(path.join(dataDir, account, `${name}.csv`)).map((r) => ({ account, ...r }))
-      for (const t of ['deposits', 'transactions', 'dividends']) insertAll(db, t, read(t))
-      insertAll(db, 'portfolio_snapshots', read('snapshots').map((r) => {
-        const interest = calcInterest(+r.total_value_gbp, +r.invested_gbp)
-        return { ...r, date: formatDay(Date.parse(r.date)), interest, change: calcChange(interest, +r.invested_gbp) }
-      }))
-    }
-    db.exec(POSITIONS)
-    db.exec('COMMIT')
+    addMissingColumns(db)
   } finally {
     db.close()
   }
-  fs.renameSync(tmp, dbPath)
-  console.log(`Created ${dbPath} from the CSV files in ${dataDir}`)
-  return true
+  if (created && !dbPath.endsWith('.building')) console.log(`Created a new database at ${dbPath}`)
+  return created
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes('--reset')) fs.rmSync(DB_PATH, { force: true })
-  if (!ensureDatabase()) console.log(`${DB_PATH} already exists. To rebuild it: npm run db:reset`)
+// True when none of the data tables hold any rows
+export function isEmptyDatabase(dbPath) {
+  const db = new Database(dbPath, { readonly: true, fileMustExist: true })
+  try {
+    const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name))
+    return DATA_TABLES.every((t) => !tables.has(t) || db.prepare(`SELECT COUNT(*) AS c FROM ${t}`).get().c === 0)
+  } finally {
+    db.close()
+  }
 }

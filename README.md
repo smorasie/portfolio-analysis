@@ -1,88 +1,82 @@
 # Portfolio Analysis
 
-A dashboard for investments held in more than one place: a Stocks & Shares ISA, a SIPP
-(a UK pension) and an investment account, each with its own history.
+A dashboard for investments held in more than one place: Trading 212 accounts (Stocks & Shares ISA and
+Invest), and accounts held elsewhere, such as a SIPP (a UK pension). It keeps their history in a local database, updates
+it every day, and shows how the investments are really doing.
 
-**All the data is synthetic.** The accounts, companies, funds, prices and ISINs are made up.
+It runs on your own computer, and your data stays there. **All the data in this repository is made up.**
 
-## Run it
+## Try the demo
 
-You need [Node.js](https://nodejs.org) 22.16 or later. SQLite comes with it.
+You need [Node.js](https://nodejs.org) 24 or later. No account or key is needed.
 
 ```sh
 npm install
-npm run build
+npm run demo
+```
+
+Open **http://localhost:9002**. The demo uses the made-up data in `data/demo/`, never reads your settings or database, and
+doesn't contact any other service.
+
+## Use your own data
+
+```sh
+cp .env.example .env     # then add your Trading 212 key: see docs/setup.md
 npm start
 ```
 
-Open **http://localhost:9001**. The first start creates a local SQLite database,
-`data/portfolio.db`, from the CSV files in `data/`. To use another port, run
-`PORT=9002 npm start`.
+Open **http://localhost:9001**. The first start imports the account's history. For an account held elsewhere, load a file of
+its holdings: see [Accounts](docs/accounts.md). The demo and your own app can run at the same time.
 
-There are no API keys, and the app doesn't call any other service.
+## Your data stays private
+
+| | Your data | Demo |
+|---|---|---|
+| **Start** | `npm start` | `npm run demo` |
+| **Database** | `data/mydb.db` | `data/.demo/`, built from `data/demo/` at each start |
+| **Settings and key** | `.env` | None |
+| **In git** | Never | Only `data/demo/` |
+
+- **Git ignores everything in `data/`** except `data/demo/`, and also `.env`, exports, databases and CSV files elsewhere.
+- **`npm run check:private`** looks for private files, and compares every file in git with your own trades, amounts and key.
+- **To run that check before every push**, turn it on once: `git config core.hooksPath .githooks`
+- **What leaves your computer:** requests to Trading 212 with your key, and instrument symbols and ISINs sent to Yahoo Finance
+  for prices.
 
 ## What it shows
 
-Pick an account at the top right.
-
-- **Overview**: earnings over time, and what the account holds
-- **Holdings**: cost, market value and gains for each position, with a JSON export
-- **Benchmark**: the same deposits (or trades) put into one instrument instead, with
-  time-weighted and money-weighted returns
-- **Dividends** and **Transactions**: the full history
-
-Accounts are shown one at a time.
-
-## The data
-
-| Folder | Account | From |
-|---|---|---|
-| `data/isa/` | Stocks & Shares ISA: monthly saving into funds and a few shares | January 2022 |
-| `data/sipp/` | SIPP: personal and employer contributions, and tax relief | March 2022 |
-| `data/invest/` | Investment account: more active trading in individual shares | February 2022 |
-
-All three run to 18 December 2026, which the app treats as today. Everything is in pounds.
-
-Each account has the same four files:
-
-| File | Columns |
+| Feature | What it does |
 |---|---|
-| `deposits.csv` | `date, kind, amount_gbp`. Kinds: `contribution`, `employer`, `tax_relief`, `transfer_in`, `transfer_out`, `withdrawal`. Money out is negative. |
-| `transactions.csv` | `date, type, ticker, shares, price_native, currency, exchange_rate, total_gbp, result_gbp`. `result_gbp` is the gain or loss on a sell. |
-| `dividends.csv` | `date, ticker, amount_gbp` |
-| `snapshots.csv` | `date, invested_gbp, total_value_gbp`: the account at the end of each trading day |
+| **[Accounts](docs/accounts.md)** | One dashboard per account, and one for all of them together |
+| **[Overview](docs/overview.md)** | Value, earnings and return over any dates, and what the portfolio is made of |
+| **[Holdings](docs/holdings.md)** | Cost, market value and gains for each position, with a JSON export |
+| **[Benchmark](docs/benchmark.md)** | The same money put into one instrument instead |
+| **[Deposits, Dividends, Transactions](docs/activity.md)** | Money in and out, income, and every trade |
+| **[Daily sync](docs/daily-sync.md)** | Backs up the database, then imports new activity |
 
-`data/instruments.csv` and `data/prices.csv` are shared. `close` is the closing price, and
-`adjclose` is adjusted for dividends. Dealing fees, account fees and taxes are left out.
+## The demo's data
 
-Money moved from the investment account to the ISA twice, in April 2024 and April 2026. The
-second transfer took two days to arrive.
+`npm run demo:data` writes it, with a random generator that always gives the same result. See `scripts/demo-data.mjs`.
+It ends on 18 December 2026, which the demo treats as today.
 
-### Rebuild the database
-
-```sh
-npm run db:reset
-```
-
-This deletes `data/portfolio.db`, including any history loaded through the app, and builds
-it again from the CSV files.
+| File in `data/demo/` | Contents |
+|---|---|
+| `transactions.csv`, `deposits.csv`, `dividends.csv`, `interest.csv` | Activity of the ISA and Invest accounts |
+| `snapshots.csv` | The recorded value of both together, day by day |
+| `sipp/` | One holdings file for each date |
+| `instruments.csv`, `prices.csv`, `exchange-rates.csv`, `distributions.csv` | Made-up companies and funds, daily closes in their own currency, and dividends per share |
 
 ## Development
 
 ```sh
-npm test         # includes checks that the data adds up
+npm test
 npm run lint
-npm run dev      # hot reload on http://localhost:5173, with "npm start" also running
+npm run proxy -- --demo            # the server, with the demo's data
+PORT=9002 npm run dev              # hot reload on http://localhost:5173
 ```
 
-```
-server.js             web server and database API
-scripts/init-db.mjs   creates the database from data/
-scripts/prices.mjs    reads prices from the database
-scripts/history.mjs   rebuilds past daily values from trades, cash and prices
-shared/               rules shared by the server and the browser
-src/                  React app
-```
+See [Development](docs/development.md) for how it fits together, and [Setup](docs/setup.md) for settings and running it in the
+background.
 
 ## Licence
 

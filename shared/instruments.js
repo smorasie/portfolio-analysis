@@ -1,5 +1,5 @@
 // Instrument information that each exported position must carry.
-// Shared by the browser (src/) and the server (server.js).
+// Shared by the browser (src/) and the server (proxy-server.js).
 
 export const INSTRUMENT_FIELDS = ['sector', 'industry', 'region', 'asset_class']
 export const FIELD_LABELS = { sector: 'Sector', industry: 'Industry', region: 'Region', asset_class: 'Asset class' }

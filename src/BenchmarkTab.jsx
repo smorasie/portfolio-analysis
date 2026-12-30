@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { DAY, netFlowsTo, periodStats, twrSeries, valueAt } from "../shared/benchmark.js";
+import { useEffect, useMemo, useState } from "react";
+import { windowOf } from "../shared/chart.js";
+import Chart from "./Chart";
+import ChartCard, { Toggle } from "./ChartCard";
+import { netFlowsTo, periodStats, twrSeries } from "../shared/benchmark.js";
 import { SURF, SURF2, BOR, TXT, TXT2, TXT3, ACC } from "./theme";
+import { axisGbp, axisPct } from "./format";
 
 const YOU = ACC, BENCH = "#C084FC", GREEN = "#34D399", RED = "#F87171";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const PERIODS = ["1M", "3M", "6M", "1Y", "YTD", "All"];
-const VIEWS = [["earnings", "Earnings"], ["value", "Value"], ["return", "Return %"]];
+const VIEWS = [["value", "Value"], ["earnings", "Earnings"], ["return", "Return %"]];
 const MODES = [
   ["deposits", "Invest each deposit", "Every deposit buys the benchmark on the day it arrived: what if all your money had gone into it?"],
   ["trades", "Copy my trades", "Each of your buys spends the same £ on the benchmark and each sell sells the same £ of it: same timing, different instrument."],
@@ -17,102 +20,9 @@ const signedGbp = (n) => n == null || !isFinite(n) ? "—" : (n >= 0 ? "+" : "")
 const pct = (r) => r == null || !isFinite(r) ? "—" : `${r >= 0 ? "+" : ""}${(r * 100).toFixed(2)}%`;
 const fmtDay = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`; };
 
-function Toggle({ options, value, onChange, color = ACC }) {
-  return (
-    <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-      {options.map(([key, label, title]) => (
-        <button key={key} onClick={() => onChange(key)} title={title} style={{ padding: "4px 11px", fontSize: 12, fontWeight: value === key ? 600 : 400, borderRadius: 8, border: `1px solid ${value === key ? color : BOR}`, background: value === key ? color + "26" : "transparent", color: value === key ? color : TXT2, cursor: "pointer" }}>
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// Several lines over time, with a hover readout. Points: [{ t, v }]. Gaps of over
-// a week between a series' points are drawn dashed.
-function Chart({ series, fmtY, height = 240 }) {
-  const wrap = useRef(null);
-  const [hover, setHover] = useState(null);
-  const all = series.flatMap((s) => s.points);
-  if (all.length < 2) return <div style={{ height, display: "flex", alignItems: "center", justifyContent: "center", color: TXT3, fontSize: 13 }}>Not enough data for this period</div>;
-  const W = 640, H = height, pL = 64, pR = 14, pT = 12, pB = 28, iW = W - pL - pR, iH = H - pT - pB;
-  const t0 = Math.min(...all.map((p) => p.t)), t1 = Math.max(...all.map((p) => p.t)), span = t1 - t0 || 1;
-  const vals = all.map((p) => p.v);
-  let min = Math.min(...vals, 0), max = Math.max(...vals, 0);
-  if (max - min < 1e-9) max = min + 1;
-  const x = (t) => pL + ((t - t0) / span) * iW;
-  const y = (v) => pT + ((max - v) / (max - min)) * iH;
-  const ticks = Array.from({ length: 5 }, (_, i) => min + (i / 4) * (max - min));
-  const paths = (pts) => {
-    let solid = "", dashed = "";
-    pts.forEach((p, i) => {
-      const cmd = `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`;
-      if (i === 0) { solid += `M${cmd}`; return; }
-      const gap = p.t - pts[i - 1].t > 7 * DAY;
-      if (gap) { dashed += `M${x(pts[i - 1].t).toFixed(1)},${y(pts[i - 1].v).toFixed(1)} L${cmd} `; solid += ` M${cmd}`; }
-      else solid += ` L${cmd}`;
-    });
-    return { solid, dashed };
-  };
-  const onMove = (e) => {
-    const r = wrap.current.getBoundingClientRect();
-    const px = ((e.clientX - r.left) / r.width) * W;
-    const t = Math.round((t0 + ((px - pL) / iW) * span) / DAY) * DAY;
-    if (t < t0 || t > t1) return setHover(null);
-    setHover({ t, left: (x(t) / W) * 100 });
-  };
-  // Read from the lines being drawn now, so switching views never shows old values
-  const rows = hover && hover.t >= t0 && hover.t <= t1
-    ? series.map((s) => ({ name: s.name, color: s.color, p: valueAt(s.points.map((q) => ({ t: q.t, value: q.v })), hover.t) }))
-    : null;
-  return (
-    <div ref={wrap} style={{ position: "relative" }} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
-      <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ overflow: "visible", display: "block" }}>
-        {ticks.map((v, i) => (
-          <g key={i}><line x1={pL} y1={y(v)} x2={W - pR} y2={y(v)} stroke={BOR} /><text x={pL - 6} y={y(v) + 4} textAnchor="end" fontSize={10} fill={TXT3}>{fmtY(v)}</text></g>
-        ))}
-        <line x1={pL} y1={y(0)} x2={W - pR} y2={y(0)} stroke={TXT3} strokeDasharray="3 3" />
-        {Array.from({ length: 6 }, (_, i) => (
-          <text key={i} x={pL + (i / 5) * iW} y={H - 6} textAnchor={i === 0 ? "start" : i === 5 ? "end" : "middle"} fontSize={10} fill={TXT3}>{fmtDay(t0 + (i / 5) * span)}</text>
-        ))}
-        {series.map((s) => {
-          const { solid, dashed } = paths(s.points);
-          return (
-            <g key={s.name}>
-              <path d={solid} fill="none" stroke={s.color} strokeWidth={s.width ?? 2} strokeDasharray={s.dash} strokeLinejoin="round" />
-              {dashed && <path d={dashed} fill="none" stroke={s.color} strokeWidth="1.5" strokeDasharray="5 4" opacity="0.7" />}
-              {s.points.length > 0 && !s.dash && <circle cx={x(s.points.at(-1).t)} cy={y(s.points.at(-1).v)} r={3.5} fill={s.color} />}
-            </g>
-          );
-        })}
-        {rows && <line x1={x(hover.t)} y1={pT} x2={x(hover.t)} y2={pT + iH} stroke={TXT3} />}
-      </svg>
-      {rows && (
-        <div style={{ position: "absolute", top: 4, left: `${hover.left}%`, transform: hover.left > 60 ? "translateX(calc(-100% - 10px))" : "translateX(10px)", background: SURF2, border: `1px solid ${BOR}`, borderRadius: 8, padding: "6px 9px", fontSize: 11, pointerEvents: "none", whiteSpace: "nowrap", zIndex: 2 }}>
-          <div style={{ color: TXT2, marginBottom: 3 }}>{fmtDay(hover.t)}</div>
-          {rows.map((r) => (
-            <div key={r.name} style={{ display: "flex", gap: 8, justifyContent: "space-between" }}>
-              <span style={{ color: r.color }}>{r.name}</span>
-              <span style={{ color: TXT, fontWeight: 600 }}>{r.p ? fmtY(r.p.value) : "—"}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function periodFrom(period, to, first) {
-  const d = new Date(to);
-  if (period === "All") return first;
-  if (period === "YTD") return Date.UTC(d.getUTCFullYear(), 0, 1);
-  const months = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12 }[period];
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - months, d.getUTCDate());
-}
-
-export default function BenchmarkTab({ account }) {
+export default function BenchmarkTab() {
   const [options, setOptions] = useState(null);
+  // { ticker } for one of your instruments, or { t212, name } for any Trading 212 instrument
   const [choice, setChoice] = useState(null);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState({ q: "", results: [] });
@@ -122,28 +32,30 @@ export default function BenchmarkTab({ account }) {
   // The latest answer, and which request it belongs to
   const [result, setResult] = useState({ key: null, data: null, error: null });
   const [optionsError, setOptionsError] = useState(null);
-  const key = choice ? `${choice.ticker}|${mode}` : null;
+  const choiceKey = choice ? (choice.ticker ? `h:${choice.ticker}` : `t:${choice.t212}`) : null;
+  const key = choiceKey ? `${choiceKey}|${mode}` : null;
   const loading = key !== null && result.key !== key;
   const data = result.data;
   const error = optionsError ?? (loading ? null : result.error);
 
   useEffect(() => {
-    fetch(`/api/benchmark/options?account=${account}`).then((r) => r.json()).then((o) => { setOptions(o); setChoice(o.default ?? null); })
+    fetch("/api/benchmark/options").then((r) => r.json()).then((o) => { setOptions(o); setChoice(o.default ?? null); })
       .catch((e) => setOptionsError(`Could not load the instrument list: ${e.message}`));
-  }, [account]);
+  }, []);
 
   useEffect(() => {
     if (!key) return;
     let cancelled = false;
-    const [ticker, m] = key.split("|");
-    fetch(`/api/benchmark?account=${account}&ticker=${encodeURIComponent(ticker)}&mode=${m}`)
+    const [c, m] = key.split("|");
+    const param = c.startsWith("h:") ? `ticker=${encodeURIComponent(c.slice(2))}` : `t212=${encodeURIComponent(c.slice(2))}`;
+    fetch(`/api/benchmark?${param}&mode=${m}`)
       .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || `Server returned ${r.status}`); return j; })
       .then((j) => { if (!cancelled) setResult({ key, data: j, error: null }); })
       .catch((e) => { if (!cancelled) setResult({ key, data: null, error: e.message }); });
     return () => { cancelled = true; };
-  }, [key, account]);
+  }, [key]);
 
-  // Search every instrument as you type
+  // Search all Trading 212 instruments as you type
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) return;
@@ -160,8 +72,8 @@ export default function BenchmarkTab({ account }) {
 
   const view_ = useMemo(() => {
     if (!data) return null;
-    const { flows, actual, actualFlows, series, to, latest } = data;
-    const from = periodFrom(period, to, data.from);
+    const { flows, actual, actualFlows, series, latest } = data;
+    const { from, to } = windowOf(period, { first: data.from, last: data.to });
     const inception = from <= flows[0].t;
     const you = periodStats(actual, flows, from, to, { twrFlows: actualFlows, end: latest });
     const bench = periodStats(series, flows, from, to);
@@ -182,18 +94,18 @@ export default function BenchmarkTab({ account }) {
     const name = data.benchmark.name;
 
     let lines;
-    if (view === "earnings") lines = [{ name: "You", color: YOU, points: earnings(actual, you, actualFlows) }, { name, color: BENCH, points: earnings(series, bench, flows) }];
-    else if (view === "return") lines = [{ name: "You", color: YOU, points: returns(actual, actualFlows) }, { name, color: BENCH, points: returns(series, flows) }];
+    if (view === "earnings") lines = [{ id: "you", name: "You", color: YOU, points: earnings(actual, you, actualFlows) }, { id: "benchmark", name, color: BENCH, points: earnings(series, bench, flows) }];
+    else if (view === "return") lines = [{ id: "you", name: "You", color: YOU, points: returns(actual, actualFlows) }, { id: "benchmark", name, color: BENCH, points: returns(series, flows) }];
     else {
       const dep = [{ t: startT, v: netFlowsTo(flows, startT) }];
       for (const f of flows) if (f.t > startT && f.t <= to) { dep.push({ t: f.t, v: dep.at(-1).v }); dep.push({ t: f.t, v: netFlowsTo(flows, f.t) }); }
       dep.push({ t: to, v: netFlowsTo(flows, to) });
-      lines = [{ name: "Money in", color: TXT3, points: dep, dash: "2 3", width: 1.5 }, { name: "You", color: YOU, points: values(actual, you) }, { name, color: BENCH, points: values(series, bench) }];
+      lines = [{ id: "money", name: "Money in", color: TXT3, points: dep, dash: "2 3" }, { id: "you", name: "You", color: YOU, points: values(actual, you) }, { id: "benchmark", name, color: BENCH, points: values(series, bench) }];
     }
     return { from, you, bench, lines };
   }, [data, period, view]);
 
-  const fmtY = view === "return" ? (v) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%` : (v) => `£${(v / 1000).toFixed(1)}k`;
+  const fmtY = view === "return" ? axisPct : axisGbp;
   const b = data?.benchmark;
   const you = view_?.you, bench = view_?.bench;
   const ahead = you && bench ? you.gain - bench.gain : null;
@@ -206,32 +118,39 @@ export default function BenchmarkTab({ account }) {
             <div style={{ fontSize: 14, fontWeight: 600, color: TXT }}>Benchmark</div>
             <div style={{ fontSize: 11, color: TXT3, marginTop: 2 }}>Your portfolio against the same money put into one instrument</div>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end", flex: "1 1 320px", maxWidth: 440 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end", flex: "1 1 300px", minWidth: 0, maxWidth: 440 }}>
             <label style={{ fontSize: 12, color: TXT2, display: "flex", gap: 8, alignItems: "center", width: "100%" }}>
               Compare with
-              <select value={choice?.ticker ?? ""} disabled={!options} aria-label="Benchmark"
-                onChange={(e) => pick([...options.instruments, ...options.others].find((i) => i.ticker === e.target.value))}
+              <select value={choiceKey ?? ""} disabled={!options} aria-label="Benchmark"
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v.startsWith("h:")) pick({ ticker: v.slice(2) });
+                  else pick({ t212: v.slice(2), name: e.target.selectedOptions[0]?.textContent });
+                }}
                 style={{ flex: 1, minWidth: 0, background: SURF2, color: TXT, border: `1px solid ${BOR}`, borderRadius: 8, padding: "6px 8px", fontSize: 13 }}>
-                <optgroup label="Instruments you've held">
-                  {(options?.instruments ?? []).map((i) => <option key={i.ticker} value={i.ticker}>{i.name} ({i.ticker})</option>)}
-                </optgroup>
-                {options?.others.length > 0 && (
-                  <optgroup label="Others">
-                    {options.others.map((i) => <option key={i.ticker} value={i.ticker}>{i.name} ({i.ticker})</option>)}
+                {(options?.suggested ?? []).some((x) => !x.held) && (
+                  <optgroup label="Popular benchmarks">
+                    {options.suggested.filter((x) => !x.held).map((x) => <option key={x.t212} value={`t:${x.t212}`}>{x.name}</option>)}
                   </optgroup>
+                )}
+                <optgroup label="Instruments you've held">
+                  {(options?.instruments ?? []).map((i) => <option key={i.ticker} value={`h:${i.ticker}`}>{i.name} ({i.ticker})</option>)}
+                </optgroup>
+                {choice?.t212 && !(options?.suggested ?? []).some((x) => x.t212 === choice.t212) && (
+                  <optgroup label="From search"><option value={`t:${choice.t212}`}>{choice.name ?? choice.t212}</option></optgroup>
                 )}
               </select>
             </label>
             <div style={{ position: "relative", width: "100%" }}>
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="…or search by name, ticker or ISIN"
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="…or search any instrument (name, ticker or ISIN)"
                 aria-label="Search instruments" style={{ width: "100%", boxSizing: "border-box", background: SURF2, color: TXT, border: `1px solid ${BOR}`, borderRadius: 8, padding: "6px 8px", fontSize: 12 }} />
               {results.length > 0 && (
                 <div style={{ position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4, background: SURF2, border: `1px solid ${BOR}`, borderRadius: 8, zIndex: 5, maxHeight: 280, overflowY: "auto", boxShadow: "0 8px 24px rgba(0,0,0,0.4)" }}>
                   {results.map((r) => (
-                    <button key={r.ticker} onClick={() => pick(r)}
+                    <button key={r.t212_ticker} onClick={() => pick({ t212: r.t212_ticker, name: r.name })}
                       style={{ display: "block", width: "100%", textAlign: "left", padding: "7px 10px", background: "transparent", border: "none", borderBottom: `1px solid ${BOR}`, color: TXT, cursor: "pointer", fontSize: 12 }}>
                       <div style={{ fontWeight: 600 }}>{r.name}</div>
-                      <div style={{ color: TXT3, fontSize: 11 }}>{[r.ticker, r.asset_class, r.currency, r.isin].filter(Boolean).join(" · ")}</div>
+                      <div style={{ color: TXT3, fontSize: 11 }}>{[r.short_name, r.type === "ETF" ? "ETF" : "Stock", r.currency, r.isin].filter(Boolean).join(" · ")}</div>
                     </button>
                   ))}
                 </div>
@@ -242,6 +161,7 @@ export default function BenchmarkTab({ account }) {
             </div>
           </div>
         </div>
+        {options?.warning && <div style={{ fontSize: 11, color: "#FBBF24", marginBottom: 8 }}>⚠ {options.warning}</div>}
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <Toggle options={MODES} value={mode} onChange={setMode} color={BENCH} />
           <span style={{ fontSize: 11, color: TXT3, flex: 1, minWidth: 220 }}>{MODES.find((m) => m[0] === mode)[2]}</span>
@@ -249,7 +169,7 @@ export default function BenchmarkTab({ account }) {
       </div>
 
       {error && <div style={{ ...card, color: RED, fontSize: 13 }}>{error}</div>}
-      {loading && !data && <div style={{ ...card, color: TXT2, fontSize: 13 }}>Loading…</div>}
+      {loading && !data && <div style={{ ...card, color: TXT2, fontSize: 13 }}>Loading prices… The first time can take a few seconds.</div>}
 
       {data && view_ && (
         <>
@@ -257,7 +177,7 @@ export default function BenchmarkTab({ account }) {
             <div style={{ ...card, borderColor: (ahead >= 0 ? GREEN : RED) + "55" }}>
               <div style={{ fontSize: 15, fontWeight: 600, color: ahead >= 0 ? GREEN : RED }}>
                 {ahead >= 0 ? "You're ahead" : `${b.name} is ahead`} by {gbp(Math.abs(ahead))}
-                <span style={{ color: TXT2, fontWeight: 400, fontSize: 13 }}> {period === "All" ? "since your first deposit" : `over ${period === "YTD" ? "this year" : `the last ${period}`}`}</span>
+                <span style={{ color: TXT2, fontWeight: 400, fontSize: 13 }}> {period === "All" ? "since your first deposit" : `from ${fmtDay(you.startT)} to ${fmtDay(you.endT)}`}</span>
               </div>
               <div style={{ fontSize: 12, color: TXT2, marginTop: 4 }}>
                 {(ahead >= 0) === (you.twr >= bench.twr)
@@ -304,22 +224,11 @@ export default function BenchmarkTab({ account }) {
             </div>
           )}
 
-          <div style={card}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-              <div style={{ display: "flex", gap: 14, alignItems: "center", fontSize: 12 }}>
-                {view_.lines.map((l) => <span key={l.name} style={{ display: "flex", alignItems: "center", gap: 6, color: TXT2 }}><span style={{ width: 14, height: 2, background: l.color, display: "inline-block" }} />{l.name}</span>)}
-              </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <Toggle options={VIEWS} value={view} onChange={setView} color={GREEN} />
-                <Toggle options={PERIODS.map((p) => [p, p])} value={period} onChange={setPeriod} />
-              </div>
-            </div>
-            <Chart series={view_.lines} fmtY={fmtY} />
-            <div style={{ fontSize: 11, color: TXT3, marginTop: 6 }}>
-              {view === "earnings" ? "£ gained since the start of the period, after the money put in" : view === "value" ? "Portfolio value, and the money put in" : "Time-weighted return since the start of the period"}
-              {view_.lines.some((l) => l.points.some((p, i) => i > 0 && p.t - l.points[i - 1].t > 7 * DAY)) && " · Dashed: days without a value"}
-            </div>
-          </div>
+          <ChartCard title={{ value: "Value over time", earnings: "Earnings over time", return: "Return over time" }[view]}
+            subtitle={{ value: "Portfolio value, and the money put in", earnings: "£ gained since the start, after the money put in", return: "Time-weighted return since the start" }[view]}
+            views={VIEWS} view={view} onView={setView} choice={period} onChoice={setPeriod} range={{ first: data.from, last: data.to }}>
+            <Chart series={view_.lines} fmtY={fmtY} fmtTip={view === "return" ? (v) => pct(v / 100) : (v) => gbp(v, 2)} label="Your portfolio against the benchmark" />
+          </ChartCard>
 
           <div style={card}>
             {data.notes.map((n, i) => <div key={i} style={{ fontSize: 12, color: "#FBBF24", marginBottom: 6 }}>⚠ {n}</div>)}
@@ -330,7 +239,9 @@ export default function BenchmarkTab({ account }) {
                 <p style={{ margin: "0 0 8px" }}><b style={{ color: TXT }}>Time-weighted return</b> measures how the investments performed, removing the effect of deposits. It is the fair way to compare your picks with the benchmark. Each day's return is linked to the next (Modified Dietz where values are missing).</p>
                 <p style={{ margin: "0 0 8px" }}><b style={{ color: TXT }}>Money-weighted return</b> (XIRR) is the yearly rate that turns your deposits, on their real dates, into today's value. It includes the effect of when you added money, so it is your own experience as an investor.</p>
                 <p style={{ margin: "0 0 8px" }}><b style={{ color: TXT }}>The benchmark</b> uses the same deposits on the same days. {mode === "deposits" ? "Each deposit buys it at that day's closing price (the last close before, on weekends and holidays)." : "Deposits wait as cash; each of your buys and sells is copied in £ on the same day, limited to the cash and holding the benchmark has."}</p>
-                <p style={{ margin: 0 }}><b style={{ color: TXT }}>Prices</b> are synthetic daily closes from the local database, in {b.currency}. They are adjusted for dividends, which are treated as reinvested (before any withholding tax).</p>
+                {data.demo
+                  ? <p style={{ margin: 0 }}><b style={{ color: TXT }}>Prices</b> are made up, like everything in the demo. They are adjusted for dividends, which are treated as reinvested, and converted to GBP at made-up exchange rates.</p>
+                  : <p style={{ margin: 0 }}><b style={{ color: TXT }}>Prices</b> come from Yahoo Finance ({b.symbol}, in {b.currency}), updated {new Date(b.pricesUpdated).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}. They are adjusted for dividends, which are treated as reinvested (before any withholding tax), and converted to GBP at each day's exchange rate, without Trading 212's FX fee. Only the instrument's symbol and ISIN are sent to Yahoo.</p>}
               </div>
             </details>
           </div>

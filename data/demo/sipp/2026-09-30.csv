@@ -1,0 +1,5 @@
+Investment,Quantity,Price,Value (£),Cost (£),Change (£),Valuation currency,Exchange rate,Date,Portfolio,Ticker
+Globewide All-World ETF (LSE:GWET),263,140.38,36919.94,28088.6,8831.34,GBP,1,30-Sep-26,SIPP,GWET
+Osterlyn Pharma (XETRA:OSTRd),63,67.93,3639.11,4056.89,-417.78,EUR,1.176,30-Sep-26,SIPP,OSTRd
+Hexagrove Labs (NASDAQ:HXGN),4,1442.47,4343.68,2368.38,1975.3,USD,1.32834,30-Sep-26,SIPP,HXGN
+Cash GBP,5434.11,1,5434.11,5434.11,0,GBP,1,30-Sep-26,SIPP,
